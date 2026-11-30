@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { createAppServer } from './app';
 
 export function startServer(): void {
-  const port = Number(process.env.GARAGE_API_PORT ?? 4173);
+  const port = Number(process.env.GARAGE_API_PORT ?? 43173);
   const dataDir = resolve(process.env.GARAGE_DATA_DIR ?? 'data');
   const modelsDir = resolve(process.env.GARAGE_MODELS_DIR ?? 'web/public/models');
   const backupDir = resolve(process.env.GARAGE_BACKUP_DIR ?? 'backups');

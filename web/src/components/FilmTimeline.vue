@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { listShanghaiMidnights, shanghaiDayKey } from '../replay/format';
+import { theme } from '../theme';
+import { readChartPalette } from '../ui/chart-palette';
 
 const props = defineProps<{
   startMs: number;
@@ -15,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
+let palette = readChartPalette();
 
 function draw(): void {
   const surface = canvas.value;
@@ -30,16 +33,16 @@ function draw(): void {
   ctx.clearRect(0, 0, width, height);
   const span = Math.max(1, props.endMs - props.startMs);
   const xOf = (ms: number) => ((ms - props.startMs) / span) * width;
-  ctx.fillStyle = 'rgba(14, 116, 144, 0.35)';
+  ctx.fillStyle = palette.driveDim;
   for (const trip of props.trips) {
     const x = xOf(trip.startMs);
     const w = Math.max(1.5 * dpr, xOf(trip.endMs) - x);
     ctx.fillRect(x, height * 0.28, w, height * 0.44);
   }
-  ctx.strokeStyle = 'rgba(16, 33, 43, 0.16)';
+  ctx.strokeStyle = palette.grid;
   ctx.lineWidth = dpr;
-  ctx.fillStyle = 'rgba(52, 73, 86, 0.85)';
-  ctx.font = `${11 * dpr}px sans-serif`;
+  ctx.fillStyle = palette.label;
+  ctx.font = `${11 * dpr}px "Geist Mono Variable", ui-monospace, monospace`;
   let lastMonth = '';
   for (const mark of listShanghaiMidnights(props.startMs, props.endMs)) {
     const x = xOf(mark);
@@ -55,7 +58,7 @@ function draw(): void {
     }
   }
   const playhead = xOf(props.timeMs);
-  ctx.strokeStyle = '#0f2a36';
+  ctx.strokeStyle = palette.cursor;
   ctx.lineWidth = 2 * dpr;
   ctx.beginPath();
   ctx.moveTo(playhead, 0);
@@ -90,6 +93,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', draw);
 });
 watch(() => [props.timeMs, props.startMs, props.endMs, props.trips], draw);
+watch(
+  theme,
+  () => {
+    palette = readChartPalette();
+    draw();
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>

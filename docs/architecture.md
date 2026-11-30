@@ -125,7 +125,7 @@ data/vehicles/<vid>/
 
 ## 本机 API
 
-`npm run serve` 只监听 `127.0.0.1:4173`（可用 `GARAGE_API_PORT` 改端口）。数据目录、车模目录和备份目录分别可用 `GARAGE_DATA_DIR`、`GARAGE_MODELS_DIR`、`GARAGE_BACKUP_DIR` 覆盖，默认是 `data/`、`web/public/models/`、`backups/`。`npm run replay` 同时启动这个 API 和 Vite。Vite 在 `127.0.0.1:5173` 把 `/api` 代理过去，并保持浏览器原来的 Host，这样 Origin 能和 Host 对齐。
+`npm run serve` 只监听 `127.0.0.1:43173`（可用 `GARAGE_API_PORT` 改端口）。数据目录、车模目录和备份目录分别可用 `GARAGE_DATA_DIR`、`GARAGE_MODELS_DIR`、`GARAGE_BACKUP_DIR` 覆盖，默认是 `data/`、`web/public/models/`、`backups/`。`npm run replay` 同时启动这个 API 和 Vite。Vite 在 `127.0.0.1:43174` 把 `/api` 代理过去（可用 `GARAGE_WEB_PORT` 改页面端口），并保持浏览器原来的 Host，这样 Origin 能和 Host 对齐。
 
 每个 `/api` 请求都要回环 Host、同源 Origin 和 `X-Garage-Csrf: 1`。
 

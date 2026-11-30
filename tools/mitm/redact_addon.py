@@ -16,7 +16,7 @@ local. Do not commit it (tools/mitm/output/ is git-ignored).
 
 Usage
 -----
-    mitmweb --listen-port 8088 --scripts tools/mitm/redact_addon.py
+    mitmweb --listen-port 43188 --web-port 43181 --scripts tools/mitm/redact_addon.py
 
 Environment variables
 ---------------------

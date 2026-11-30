@@ -7,7 +7,7 @@ npm install
 npm run replay
 ```
 
-浏览器打开 `http://127.0.0.1:5173`。`npm run replay` 会同时启动只监听 `127.0.0.1:4173` 的 API。页面还有总览、行程、充电和数据。没有归档时，总览会说明先抓包并运行 `npm run collect:trip`；只想先看效果可以用 `npm run demo` 生成合成轨迹（写入 `data-demo/`，不碰 `data/`）。导入和导出在「数据」页，只接受版本 3 数据包。顶栏可以切换车辆。说明见 [`owner.md`](owner.md)，分层见 [`architecture.md`](architecture.md)。
+浏览器打开 `http://127.0.0.1:43174`。`npm run replay` 会同时启动只监听 `127.0.0.1:43173` 的 API。页面还有总览、行程、充电和数据。没有归档时，总览会说明先抓包并运行 `npm run collect:trip`；只想先看效果可以用 `npm run demo` 生成合成轨迹（写入 `data-demo/`，不碰 `data/`）。导入和导出在「数据」页，只接受版本 3 数据包。顶栏可以切换车辆。说明见 [`owner.md`](owner.md)，分层见 [`architecture.md`](architecture.md)。
 
 ## 播放
 

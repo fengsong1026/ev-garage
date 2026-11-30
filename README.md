@@ -47,13 +47,17 @@ npm run demo                  # 用合成数据打开页面
 npm run demo
 ```
 
-脚本在 `data-demo/`（已忽略 Git）生成一辆虚构车辆、几条合成行程和充电记录，然后启动到 <http://127.0.0.1:5173>。轨迹沿西湖一圈的示意路线，不包含任何真实行程、账号或定位。看完执行 `rm -rf data-demo` 即可清除；真实数据仍用 `npm run replay` 读取 `data/`。
+脚本在 `data-demo/`（已忽略 Git）生成一辆虚构车辆、百余条合成行程和充电记录，然后启动到 <http://127.0.0.1:43174>。轨迹沿西湖一圈的示意路线，不包含任何真实行程、账号或定位。看完执行 `rm -rf data-demo` 即可清除；真实数据仍用 `npm run replay` 读取 `data/`。
 
 ## 界面预览
 
-以下截图来自 `npm run demo` 的合成数据：
+以下截图来自 `npm run demo` 的合成数据（截图为深色主题，导航右上角可切换深色 / 浅色）：
 
-![行程列表](docs/images/demo-trips.png)
+![总览](docs/images/demo-overview.png)
+
+![行程](docs/images/demo-trips.png)
+
+![充电](docs/images/demo-charges.png)
 
 ![回放](docs/images/demo-replay.png)
 
@@ -67,7 +71,7 @@ npm run demo
 | `npm test -- tests/collector-dates.test.ts` | 运行单个测试文件 |
 | `npm test -- -t "walks backwards"` | 按测试名筛选 |
 | `npm run lint` | ESLint |
-| `npm run capture` | 启动 mitmweb（含脱敏 addon，端口 8088） |
+| `npm run capture` | 启动 mitmweb（含脱敏 addon，端口 43188） |
 | `npm run capture:headless` | 无头抓包，只写脱敏 JSONL |
 | `npm run capture:session` | 额外捕获本地会话，用于自动导出（含 Cookie，谨慎） |
 | `npm run collect:trip` | 采集名下每辆车的行程，范围来自该车的月份接口 |
@@ -78,12 +82,14 @@ npm run demo
 | `npm run collect:charge:probe` | 充电少量分页，写到临时目录 |
 | `npm run project` | 用已有归档逐车重建 `garage.db` |
 | `npm run backup` | 加密备份 `data/`（需 `BACKUP_PASSPHRASE`） |
-| `npm run serve` | 只启动本机 API（127.0.0.1:4173） |
-| `npm run replay` | 本机页面和 API（127.0.0.1:5173） |
+| `npm run serve` | 只启动本机 API（127.0.0.1:43173） |
+| `npm run replay` | 本机页面和 API（127.0.0.1:43174） |
 | `npm run replay:demo` | 用 `data-demo/` 启动页面 |
 | `npm run replay:typecheck` | 页面（Vue/TS）类型检查 |
 | `npm run demo` | 生成合成示例数据到 `data-demo/` 并启动页面 |
 | `npm run demo:seed` | 只生成合成示例数据，不启动 |
+
+端口默认使用项目专用高位端口：本机 API `43173`、页面 `43174`、抓包代理 `43188`、mitmweb UI `43181`。需要改时分别用 `GARAGE_API_PORT`、`GARAGE_WEB_PORT`、`GARAGE_CAPTURE_PORT`、`GARAGE_WEB_UI_PORT`，避免和常用开发端口冲突。
 
 ## 抓包
 
@@ -91,11 +97,11 @@ npm run demo
 
 ```bash
 brew install mitmproxy
-npm run capture          # iPhone 代理指向 Mac IP:8088，Safari 访问 http://mitm.it 装证书
+npm run capture          # iPhone 代理指向 Mac IP:43188，Safari 访问 http://mitm.it 装证书
 ```
 
 - 输出 `tools/mitm/output/capture.jsonl`：只有 method/host/脱敏路径/字段名与类型，**不记录任何值**。
-- Web UI 在 `http://127.0.0.1:8081`，需输入终端启动时打印的认证 token；代理端口是 `8088`。
+- Web UI 在 `http://127.0.0.1:43181`，需输入终端启动时打印的认证 token；代理端口是 `43188`。
 - 抓包结果、HAR、原始 flow 均已加入 `.gitignore`，不要提交。
 - 若 App 使用证书固定，停止抓包，改用官方个人信息副本，不做绕过。
 
@@ -131,7 +137,7 @@ src/domains/trip/      行程
 src/domains/charge/    充电
 src/apps/collector/    collect:trip、collect:charge、project
 src/apps/server/       127.0.0.1 API
-web/                   Vue 页面
+web/                   Vue 页面、主题令牌与共享组件
 tools/mitm/            脱敏抓包与会话捕获
 tools/demo/            合成示例数据
 tests/                 Vitest 单元测试

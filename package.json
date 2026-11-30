@@ -30,9 +30,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "capture": "mitmweb --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py",
-    "capture:headless": "mitmdump --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py",
-    "capture:session": "mitmweb --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py --scripts tools/mitm/session_capture_addon.py",
+    "capture": "mitmweb --listen-host 0.0.0.0 --listen-port ${GARAGE_CAPTURE_PORT:-43188} --web-port ${GARAGE_WEB_UI_PORT:-43181} --scripts tools/mitm/redact_addon.py",
+    "capture:headless": "mitmdump --listen-host 0.0.0.0 --listen-port ${GARAGE_CAPTURE_PORT:-43188} --scripts tools/mitm/redact_addon.py",
+    "capture:session": "mitmweb --listen-host 0.0.0.0 --listen-port ${GARAGE_CAPTURE_PORT:-43188} --web-port ${GARAGE_WEB_UI_PORT:-43181} --scripts tools/mitm/redact_addon.py --scripts tools/mitm/session_capture_addon.py",
     "collect:trip": "tsx src/apps/collector/trip.ts",
     "collect:trip:fresh": "tsx src/apps/collector/trip.ts --fresh",
     "collect:trip:probe": "tsx src/apps/collector/trip.ts --probe --max-pages 2 --max-trips 2 --max-month-stats 0 --out /tmp/garage-trip-probe",
@@ -64,6 +64,8 @@
     "vue-tsc": "^3.3.14"
   },
   "dependencies": {
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
     "echarts": "^6.1.0",
     "maplibre-gl": "^6.20.0",
     "three": "^0.187.0",

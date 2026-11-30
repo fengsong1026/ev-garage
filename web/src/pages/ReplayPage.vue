@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import AppIcon from '../components/AppIcon.vue';
 import FilmTimeline from '../components/FilmTimeline.vue';
 import HudClock from '../components/HudClock.vue';
+import SegmentedControl from '../components/SegmentedControl.vue';
 import SpeedSpark from '../components/SpeedSpark.vue';
 import { apiGet } from '../api';
 import { selectedVid, vehicleApi } from '../vehicle';
@@ -17,6 +19,21 @@ interface IReplayResponse {
 }
 
 const SCALES = [30, 120, 600, 3600];
+const SCALE_OPTIONS = SCALES.map((value) => ({ value, label: `${value}×` }));
+const FOLLOW_OPTIONS: Array<{ value: TFollowMode; label: string }> = [
+  { value: 'chase', label: '跟随' },
+  { value: 'north', label: '北向' },
+  { value: 'top', label: '俯视' },
+  { value: 'free', label: '自由' },
+];
+const BASEMAP_OPTIONS: Array<{ value: TBasemap; label: string }> = [
+  { value: 'online', label: '在线底图' },
+  { value: 'local', label: '本地底图' },
+];
+const COORD_OPTIONS: Array<{ value: TCoordMode; label: string }> = [
+  { value: 'raw', label: '原始坐标' },
+  { value: 'gcj-to-wgs', label: 'GCJ→WGS' },
+];
 const route = useRoute();
 const status = ref<'loading' | 'empty' | 'error' | 'ready'>('loading');
 const mapEl = ref<HTMLElement | null>(null);
@@ -171,6 +188,22 @@ function setFollow(mode: TFollowMode): void {
   session.value?.setFollow(mode);
 }
 
+function setScale(value: string | number): void {
+  session.value?.setScale(Number(value));
+}
+
+function setFollowValue(value: string | number): void {
+  setFollow(value as TFollowMode);
+}
+
+function setBasemapValue(value: string | number): void {
+  setBasemap(value as TBasemap);
+}
+
+function setCoordValue(value: string | number): void {
+  setCoordMode(value as TCoordMode);
+}
+
 function onScrub(active: boolean): void {
   if (active) {
     resumeAfterScrub = playing.value;
@@ -184,6 +217,15 @@ function onModel(event: Event): void {
   const value = (event.target as HTMLSelectElement).value;
   modelUrl.value = value;
   session.value?.setModel(value || null);
+}
+
+function onCompress(event: Event): void {
+  session.value?.setCompress((event.target as HTMLInputElement).checked);
+}
+
+function onSound(event: Event): void {
+  sound.value = (event.target as HTMLInputElement).checked;
+  session.value?.setSound(sound.value);
 }
 
 async function loadReplay(): Promise<void> {
@@ -277,61 +319,114 @@ onBeforeUnmount(() => {
       <template v-else>
         <HudClock :clock="clock" :day-phase="dayPhase" :phase="phase" :lapse="lapse" :ended="ended" />
 
-        <aside class="panel speed-panel">
-          <p class="speed-value">{{ speedLabel }}</p>
-          <p class="speed-unit">km/h · 轨迹推算</p>
-          <p class="odo">累计 {{ odometerLabel }} km</p>
-        </aside>
+        <div class="hud-instruments">
+          <aside class="panel speed-panel">
+            <p class="speed-value">{{ speedLabel }}</p>
+            <p class="speed-unit">km/h · 轨迹推算</p>
+            <p class="odo">累计 {{ odometerLabel }} km</p>
+            <div class="speed-tape" aria-hidden="true">
+              <span>0</span>
+              <span>60</span>
+              <span>120</span>
+              <span>180</span>
+            </div>
+          </aside>
 
-        <aside class="panel control-panel">
-          <button type="button" @click="session?.toggle()">{{ playing ? '暂停' : '播放' }}</button>
-          <div class="scale-row">
-            <button
-              v-for="item in SCALES"
-              :key="item"
-              type="button"
-              :aria-pressed="scale === item"
-              @click="session?.setScale(item)"
-            >
-              {{ item }}×
-            </button>
-          </div>
-          <div class="mode-row">
-            <button type="button" :aria-pressed="follow === 'chase'" @click="setFollow('chase')">跟随</button>
-            <button type="button" :aria-pressed="follow === 'north'" @click="setFollow('north')">北向</button>
-            <button type="button" :aria-pressed="follow === 'top'" @click="setFollow('top')">俯视</button>
-            <button type="button" :aria-pressed="follow === 'free'" @click="setFollow('free')">自由</button>
-          </div>
-          <p v-if="follow === 'free'" class="hint">自由视角：车会在屏幕里移动；点「跟随」回到车后</p>
-          <div class="mode-row">
-            <button type="button" title="缩小" @click="session?.zoomBy(-1)">－</button>
-            <button type="button" title="放大" @click="session?.zoomBy(1)">＋</button>
-          </div>
-          <div class="mode-row">
-            <button type="button" :aria-pressed="basemap === 'online'" @click="setBasemap('online')">在线底图</button>
-            <button type="button" :aria-pressed="basemap === 'local'" @click="setBasemap('local')">本地底图</button>
-          </div>
-          <div class="mode-row">
-            <button type="button" :aria-pressed="coordMode === 'raw'" @click="setCoordMode('raw')">原始坐标</button>
-            <button type="button" :aria-pressed="coordMode === 'gcj-to-wgs'" @click="setCoordMode('gcj-to-wgs')">GCJ→WGS</button>
-          </div>
-          <label class="check">
-            <input :checked="compress" type="checkbox" @change="session?.setCompress(($event.target as HTMLInputElement).checked)" />
-            夜间快进
-          </label>
-          <label class="check">
-            <input :checked="sound" type="checkbox" @change="sound = ($event.target as HTMLInputElement).checked; session?.setSound(sound)" />
-            声音
-          </label>
-          <label class="model-pick">
-            车模
-            <select :value="modelUrl" @change="onModel">
-              <option value="">程序化 SU7 · 珍珠白</option>
-              <option v-for="model in models" :key="model.url" :value="model.url">{{ model.label }}</option>
-            </select>
-          </label>
-          <p class="hint">空格播放 · ← → 微调 · [ ] 速度 · 滚轮/＋－缩放</p>
-        </aside>
+          <aside class="panel control-panel">
+            <div class="hud-group">
+              <p class="hud-group-label">播放</p>
+              <button type="button" class="hud-btn hud-btn--primary" @click="session?.toggle()">
+                <AppIcon :name="playing ? 'pause' : 'play'" :size="14" />
+                {{ playing ? '暂停' : '播放' }}
+              </button>
+              <p class="hud-group-label">倍率</p>
+              <SegmentedControl
+                :model-value="scale"
+                :options="SCALE_OPTIONS"
+                label="播放倍率"
+                @update:model-value="setScale"
+              />
+            </div>
+
+            <div class="hud-group">
+              <p class="hud-group-label">视角</p>
+              <SegmentedControl
+                :model-value="follow"
+                :options="FOLLOW_OPTIONS"
+                label="视角模式"
+                @update:model-value="setFollowValue"
+              />
+              <div class="hud-row">
+                <button
+                  type="button"
+                  class="hud-btn hud-btn--icon"
+                  title="缩小"
+                  aria-label="缩小"
+                  @click="session?.zoomBy(-1)"
+                >
+                  <AppIcon name="minus" :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="hud-btn hud-btn--icon"
+                  title="放大"
+                  aria-label="放大"
+                  @click="session?.zoomBy(1)"
+                >
+                  <AppIcon name="plus" :size="14" />
+                </button>
+              </div>
+              <p v-if="follow === 'free'" class="hud-hint">
+                自由视角：车会在屏幕里移动；点「跟随」回到车后
+              </p>
+            </div>
+
+            <div class="hud-group">
+              <p class="hud-group-label">地图</p>
+              <SegmentedControl
+                :model-value="basemap"
+                :options="BASEMAP_OPTIONS"
+                label="底图"
+                @update:model-value="setBasemapValue"
+              />
+              <SegmentedControl
+                :model-value="coordMode"
+                :options="COORD_OPTIONS"
+                label="坐标模式"
+                @update:model-value="setCoordValue"
+              />
+            </div>
+
+            <div class="hud-group">
+              <p class="hud-group-label">选项</p>
+              <div class="hud-row">
+                <label class="hud-check">
+                  <input :checked="compress" type="checkbox" @change="onCompress" />
+                  夜间快进
+                </label>
+                <label class="hud-check">
+                  <input :checked="sound" type="checkbox" @change="onSound" />
+                  声音
+                </label>
+              </div>
+
+              <label class="hud-select-label">
+                车模
+                <select class="hud-select" :value="modelUrl" @change="onModel">
+                  <option value="">程序化 SU7 · 珍珠白</option>
+                  <option v-for="model in models" :key="model.url" :value="model.url">
+                    {{ model.label }}
+                  </option>
+                </select>
+              </label>
+
+              <details class="hud-hint">
+                <summary>快捷键</summary>
+                <p>空格播放 · ← → 微调 · [ ] 速度 · 滚轮/＋－缩放</p>
+              </details>
+            </div>
+          </aside>
+        </div>
 
         <div v-if="subtitle" class="subtitle">
           <p>{{ subtitle.title }}</p>

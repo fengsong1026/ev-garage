@@ -20,10 +20,10 @@ describe('local request guard', () => {
   it('requires a loopback host and the csrf header', () => {
     expect(
       isTrustedLocalRequest(
-        request({ host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173', 'x-garage-csrf': '1' }),
+        request({ host: '127.0.0.1:43174', origin: 'http://127.0.0.1:43174', 'x-garage-csrf': '1' }),
       ),
     ).toBe(true);
-    expect(isTrustedLocalRequest(request({ host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173' }))).toBe(false);
+    expect(isTrustedLocalRequest(request({ host: '127.0.0.1:43174', origin: 'http://127.0.0.1:43174' }))).toBe(false);
     expect(
       isTrustedLocalRequest(
         request({ host: 'evil.example', origin: 'http://evil.example', 'x-garage-csrf': '1' }),

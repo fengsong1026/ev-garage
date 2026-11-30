@@ -1,29 +1,25 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { RouterLink, RouterView } from 'vue-router';
-import { refreshVehicles, selectedVid, vehicleLabel, vehicles } from './vehicle';
+import { onMounted, ref } from 'vue';
+import { RouterView } from 'vue-router';
+import AppNav from './components/AppNav.vue';
+import { refreshVehicles } from './vehicle';
 
-onMounted(() => {
-  refreshVehicles().catch((error: unknown) => {
+const apiState = ref<'loading' | 'ready' | 'error'>('loading');
+
+onMounted(async () => {
+  try {
+    await refreshVehicles();
+    apiState.value = 'ready';
+  } catch (error) {
     console.error('[App] 读取车辆失败', error);
-  });
+    apiState.value = 'error';
+  }
 });
 </script>
 
 <template>
   <div class="shell">
-    <nav class="nav">
-      <RouterLink to="/">总览</RouterLink>
-      <RouterLink to="/trips">行程</RouterLink>
-      <RouterLink to="/replay">回放</RouterLink>
-      <RouterLink to="/charges">充电</RouterLink>
-      <RouterLink to="/data">数据</RouterLink>
-      <select v-if="vehicles.length" v-model="selectedVid" aria-label="车辆">
-        <option v-for="(car, index) in vehicles" :key="car.vid" :value="car.vid">
-          {{ vehicleLabel(car, index, vehicles) }}
-        </option>
-      </select>
-    </nav>
+    <AppNav :api-state="apiState" />
     <RouterView />
   </div>
 </template>

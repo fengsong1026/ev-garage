@@ -21,7 +21,7 @@ What it deliberately does NOT capture:
   - charging energy, money, station addresses, or order numbers
 
 Usage:
-    mitmweb --listen-port 8088 \
+    mitmweb --listen-port 43188 --web-port 43181 \
       --scripts tools/mitm/redact_addon.py \
       --scripts tools/mitm/session_capture_addon.py
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ISpeedPoint } from '../replay/timeline';
+import { theme } from '../theme';
+import { readChartPalette } from '../ui/chart-palette';
 
 const props = defineProps<{
   series: ISpeedPoint[];
@@ -13,6 +15,8 @@ const PAD_RIGHT = 10;
 const PAD_TOP = 10;
 const PAD_BOTTOM = 8;
 const CURSOR_RATE = 22;
+
+let palette = readChartPalette();
 
 let raf = 0;
 let observer: ResizeObserver | undefined;
@@ -87,9 +91,9 @@ function draw(): void {
     PAD_LEFT + ((timeMs - activeRange.start) / (activeRange.end - activeRange.start)) * plotWidth;
   const yOf = (value: number) => PAD_TOP + (1 - value / activeRange.maxV) * plotHeight;
 
-  ctx.strokeStyle = 'rgba(16, 33, 43, 0.12)';
-  ctx.fillStyle = '#53646f';
-  ctx.font = '10px sans-serif';
+  ctx.strokeStyle = palette.grid;
+  ctx.fillStyle = palette.label;
+  ctx.font = '10px "Geist Mono Variable", ui-monospace, monospace';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (const value of [0, activeRange.maxV / 2, activeRange.maxV]) {
@@ -113,7 +117,7 @@ function draw(): void {
     ctx.lineTo(right, yOf(0));
     ctx.lineTo(left, yOf(0));
     ctx.closePath();
-    ctx.fillStyle = 'rgba(14, 116, 144, 0.14)';
+    ctx.fillStyle = palette.driveFill;
     ctx.fill();
 
     ctx.beginPath();
@@ -121,14 +125,14 @@ function draw(): void {
     for (let index = 1; index < points.length; index += 1) {
       ctx.lineTo(xOf(points[index].t), yOf(points[index].v));
     }
-    ctx.strokeStyle = '#0e7490';
+    ctx.strokeStyle = palette.drive;
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
 
   const cursorTime = clamp(displayCursor, range.start, range.end);
   const cursorX = xOf(cursorTime);
-  ctx.strokeStyle = 'rgba(15, 42, 54, 0.9)';
+  ctx.strokeStyle = palette.cursor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(cursorX, PAD_TOP);
@@ -139,7 +143,7 @@ function draw(): void {
   if (current !== undefined) {
     ctx.beginPath();
     ctx.arc(cursorX, yOf(current), 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f2a36';
+    ctx.fillStyle = palette.cursor;
     ctx.fill();
   }
 }
@@ -189,6 +193,15 @@ onBeforeUnmount(() => {
 });
 
 watch(() => props.series, refreshSeries);
+watch(
+  theme,
+  () => {
+    palette = readChartPalette();
+    lastDrawAt = performance.now();
+    draw();
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>

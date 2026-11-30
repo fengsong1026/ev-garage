@@ -1,10 +1,10 @@
 /**
  * Synthetic demo data for ev-garage.
  *
- * Writes a fictional vehicle, a handful of trips and charging sessions into a
- * separate data root (default `data-demo/`) and rebuilds its garage.db. The
- * geometry is a loop around West Lake drawn as a rough polygon, so it is not a
- * road-accurate route and contains nothing from the owner's real archive.
+ * Writes a fictional vehicle, a year of synthetic trips and charging sessions
+ * into a separate data root (default `data-demo/`) and rebuilds its garage.db.
+ * The geometry is a loop around West Lake drawn as a rough polygon, so it is not
+ * a road-accurate route and contains nothing from the owner's real archive.
  */
 import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -70,14 +70,49 @@ interface ITripPlan {
   maxKmh: number;
 }
 
-const TRIPS: ITripPlan[] = [
-  { tripId: 'demo-trip-01', date: '2025-07-03', hour: 7, minute: 32, from: 0.0, to: 0.28, maxKmh: 46 },
-  { tripId: 'demo-trip-02', date: '2025-07-05', hour: 18, minute: 12, from: 0.22, to: 0.55, maxKmh: 52 },
-  { tripId: 'demo-trip-03', date: '2025-07-11', hour: 9, minute: 5, from: 0.48, to: 0.78, maxKmh: 40 },
-  { tripId: 'demo-trip-04', date: '2025-07-19', hour: 15, minute: 40, from: 0.72, to: 1.0, maxKmh: 55 },
-  { tripId: 'demo-trip-05', date: '2025-07-26', hour: 11, minute: 20, from: 0.0, to: 0.52, maxKmh: 60 },
-  { tripId: 'demo-trip-06', date: '2025-08-02', hour: 8, minute: 15, from: 0.55, to: 0.95, maxKmh: 44 },
-];
+/** Deterministic PRNG so screenshots and tests see the same synthetic archive. */
+function mulberry32(seed: number): () => number {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createTrips(): ITripPlan[] {
+  const random = mulberry32(20250703);
+  const plans: ITripPlan[] = [];
+  let index = 1;
+
+  for (let month = 1; month <= 11; month += 1) {
+    const count = 9 + Math.floor(random() * 5);
+    for (let item = 0; item < count; item += 1) {
+      const day = 1 + Math.floor(random() * 27);
+      const from = random() * 0.76;
+      const to = Math.min(1, from + 0.12 + random() * 0.2);
+      plans.push({
+        tripId: `demo-trip-${String(index).padStart(3, '0')}`,
+        date: `2025-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+        hour: 7 + Math.floor(random() * 13),
+        minute: Math.floor(random() * 60),
+        from,
+        to: Math.max(to, from + 0.06),
+        maxKmh: 35 + Math.floor(random() * 31),
+      });
+      index += 1;
+    }
+  }
+
+  return plans.sort((a, b) =>
+    `${a.date} ${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')}`.localeCompare(
+      `${b.date} ${String(b.hour).padStart(2, '0')}:${String(b.minute).padStart(2, '0')}`,
+    ),
+  );
+}
+
+const TRIPS: ITripPlan[] = createTrips();
 
 interface IChargePlan {
   chargeId: string;
@@ -89,11 +124,32 @@ interface IChargePlan {
   type: string;
 }
 
-const CHARGES: IChargePlan[] = [
-  { chargeId: 'demo-charge-01', date: '2025-07-09', hour: 21, minute: 10, energyKwh: 38.6, minutes: 42, type: 'dc' },
-  { chargeId: 'demo-charge-02', date: '2025-07-24', hour: 8, minute: 5, energyKwh: 21.4, minutes: 260, type: 'ac' },
-  { chargeId: 'demo-charge-03', date: '2025-08-02', hour: 19, minute: 35, energyKwh: 44.2, minutes: 47, type: 'dc' },
-];
+function createCharges(): IChargePlan[] {
+  const random = mulberry32(90210);
+  const plans: IChargePlan[] = [];
+  let index = 1;
+
+  for (let month = 1; month <= 11; month += 1) {
+    const count = 1 + (random() > 0.45 ? 1 : 0);
+    for (let item = 0; item < count; item += 1) {
+      const dc = random() > 0.45;
+      plans.push({
+        chargeId: `demo-charge-${String(index).padStart(3, '0')}`,
+        date: `2025-${String(month).padStart(2, '0')}-${String(1 + Math.floor(random() * 27)).padStart(2, '0')}`,
+        hour: 7 + Math.floor(random() * 14),
+        minute: Math.floor(random() * 60),
+        energyKwh: dc ? 24 + random() * 28 : 16 + random() * 24,
+        minutes: dc ? 25 + Math.floor(random() * 30) : 150 + Math.floor(random() * 150),
+        type: dc ? 'dc' : 'ac',
+      });
+      index += 1;
+    }
+  }
+
+  return plans.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const CHARGES: IChargePlan[] = createCharges();
 
 const SAMPLE_MS = 3000;
 
@@ -213,16 +269,15 @@ async function writeTripArchive(vehicleDirectory: string, trips: IBuiltTrip[], p
       ],
     };
   });
-  await writeJsonFile(join(rawTrip, 'list', '202507.json'), {
-    code: 0,
-    message: 'ok',
-    data: groups.filter((group) => group.dayStr.startsWith('2025-07')),
-  });
-  await writeJsonFile(join(rawTrip, 'list', '202508.json'), {
-    code: 0,
-    message: 'ok',
-    data: groups.filter((group) => group.dayStr.startsWith('2025-08')),
-  });
+  const monthKeys = [...new Set(groups.map((group) => group.dayStr.slice(0, 7).replace('-', '')))];
+  for (const monthKey of monthKeys) {
+    const prefix = `${monthKey.slice(0, 4)}-${monthKey.slice(4)}`;
+    await writeJsonFile(join(rawTrip, 'list', `${monthKey}.json`), {
+      code: 0,
+      message: 'ok',
+      data: groups.filter((group) => group.dayStr.startsWith(prefix)),
+    });
+  }
 
   for (const trip of trips) {
     const itemDirectory = join(rawTrip, 'items', stableDirName(trip.tripId));
@@ -252,7 +307,7 @@ async function writeTripArchive(vehicleDirectory: string, trips: IBuiltTrip[], p
   const dates = plans.map((plan) => plan.date).sort();
   await writeJsonFile(join(rawTrip, 'run.json'), {
     collectedAt: new Date().toISOString(),
-    listPages: 2,
+    listPages: monthKeys.length,
     recordCount: trips.length,
     missingCount: 0,
     errorCount: 0,
@@ -289,7 +344,7 @@ async function writeChargeArchive(vehicleDirectory: string): Promise<void> {
       message: 'ok',
       data: {
         totalChargeEnergy: list.reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
-        totalPrice: (Number(list[0]?.energy ?? 0) * 1.2).toFixed(2),
+        totalPrice: (list.reduce((sum, record) => sum + Number(record.energy), 0) * 1.2).toFixed(2),
         totalAcEnergy: list.filter((record) => record.type === 'ac').reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
         totalDcEnergy: list.filter((record) => record.type === 'dc').reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
       },

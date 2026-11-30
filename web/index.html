@@ -3,8 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>车辆数据</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23146c86'/%3E%3C/svg%3E" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#080d10" />
+    <title>ev-garage · 车辆档案</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080d10'/%3E%3Cpath d='M8 21a8 8 0 1 1 16 0' fill='none' stroke='%2364e3c1' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M16 20l5-5' stroke='%2364e3c1' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='21' r='1.6' fill='%2364e3c1'/%3E%3C/svg%3E"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('garage-theme');
+          var dark =
+            stored === 'dark' ||
+            (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#080d10' : '#eef2f1');
+        } catch (error) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

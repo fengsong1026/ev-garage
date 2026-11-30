@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 充电记录是并行只读链路，命令见 `docs/charge-export.md`。已确认 `chargeList` 按月翻页；没有单独的详情或曲线接口。
 
-`npm run replay` 同时启动 Vite（127.0.0.1:5173）和 `src/apps/server`（127.0.0.1:4173）。数据包由 `src/platform/package/` 打包，只接受版本 3。包内是 `data/vehicles/` 归档，不含数据库，含 VIN、车牌与精确 GPS，默认口令加密。导入前备份写入 `backups/`。
+`npm run replay` 同时启动 Vite（127.0.0.1:43174）和 `src/apps/server`（127.0.0.1:43173）。数据包由 `src/platform/package/` 打包，只接受版本 3。包内是 `data/vehicles/` 归档，不含数据库，含 VIN、车牌与精确 GPS，默认口令加密。导入前备份写入 `backups/`。
 
 目录、命令和数据流以 `docs/architecture.md` 为准。接口事实以采集代码实际调用的端点为准；详细的接口调研记录只留本机，不随仓库发布。新车主操作顺序是 `docs/owner.md`。
 
@@ -58,6 +58,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 依赖只向内：页面依赖 API，API 依赖数据域和平台，数据域依赖平台。平台不引用数据域或页面。新车主文档是 `docs/owner.md`。
 
+前端样式在 `web/src/styles/`（`tokens/base/shell/ui/replay`），主题由 `web/src/theme.ts` 和 `<html data-theme>` 控制，选择存 `localStorage['garage-theme']`；页面在 `web/src/pages/`，共享组件在 `web/src/components/`，聚合与格式化在 `web/src/ui/`。`npm run demo` 生成百余条合成行程和充电记录到 `data-demo/`。
+
 ## 数据模型与不变量
 
 本地文件：
@@ -97,7 +99,7 @@ npm test                   # Vitest 全量测试
 npm test -- tests/collector-dates.test.ts   # 运行单个测试文件
 npm test -- -t "walks backwards"            # 按测试名筛选
 npm run lint               # ESLint（flat config）
-npm run capture            # mitmweb + 脱敏 addon（监听 0.0.0.0:8088）
+npm run capture            # mitmweb + 脱敏 addon（监听 0.0.0.0:43188）
 npm run capture:headless   # mitmdump 无头模式，写 tools/mitm/output/capture.jsonl
 npm run capture:session    # 额外捕获本地会话（含 Cookie），仅用于导出引导
 npm run collect:trip       # 采集名下每辆车的行程到 data/vehicles/<vid>/
@@ -107,10 +109,10 @@ npm run collect:charge     # 采集名下每辆车的充电记录
 npm run collect:charge:fresh
 npm run collect:charge:probe
 npm run project            # 逐车把已有归档重建进 garage.db
-npm run serve              # 只监听 127.0.0.1:4173 的 API
+npm run serve              # 只监听 127.0.0.1:43173 的 API
 BACKUP_PASSPHRASE='...' npm run backup   # 加密备份整个 data/ 到 backups/
 npm run collect:notify     # collect:trip:fresh + logs/ + macOS 通知
-npm run replay             # Vite 127.0.0.1:5173 + 本机 API
+npm run replay             # Vite 127.0.0.1:43174 + 本机 API
 npm run replay:demo        # 用 data-demo/ 启动页面
 npm run demo               # 合成示例数据到 data-demo/ 并启动页面
 npm run demo:seed          # 只生成合成示例数据
@@ -121,8 +123,8 @@ npm run demo:seed          # 只生成合成示例数据
 
 ## 抓包工作流
 
-- 启动 `npm run capture`；iPhone 与 Mac 同一 Wi‑Fi，iPhone 代理指向 Mac IP:8088，Safari 访问 `http://mitm.it` 安装证书并在「证书信任设置」中完全信任。
-- mitmweb Web UI 在 `http://127.0.0.1:8081`，需输入终端启动时打印的认证 token；不影响 8088 代理。
+- 启动 `npm run capture`；iPhone 与 Mac 同一 Wi‑Fi，iPhone 代理指向 Mac IP:43188，Safari 访问 `http://mitm.it` 安装证书并在「证书信任设置」中完全信任。
+- mitmweb Web UI 在 `http://127.0.0.1:43181`，需输入终端启动时打印的认证 token；不影响 43188 代理。
 - 输出 `tools/mitm/output/capture.jsonl`：仅 method、host、脱敏 path、query/header **名**、状态码、JSON 字段**名**与类型；**不含任何值**。文件权限 0600，已被 git 忽略。
 - 过滤：环境变量 `MITM_PATH_FILTER` / `MITM_HOST_FILTER`，或 mitmweb 的 `~u` 表达式。
 - `npm run capture:session` 只在引导本地导出时使用：`session_capture_addon.py` 会把会话 Cookie、`vid`、分页样本写入 `tools/mitm/output/session.json`（0600、已忽略）。该文件等同账号凭据，**不得提交、不得发到聊天**，导出后删除；默认 `npm run capture` 不加载它。

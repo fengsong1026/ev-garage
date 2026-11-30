@@ -5,6 +5,8 @@ export interface IShanghaiClock {
   weekday: string;
 }
 
+export { formatDuration, formatKm } from '../ui/format';
+
 const DAY_KEY = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
   year: 'numeric',
@@ -56,19 +58,4 @@ export function listShanghaiMidnights(startMs: number, endMs: number): number[] 
     cursor += 86_400_000;
   }
   return marks;
-}
-
-export function formatDuration(seconds: number | undefined): string {
-  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '—';
-  const total = Math.round(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.round((total % 3600) / 60);
-  if (hours > 0) return `${hours} 小时 ${minutes} 分`;
-  return `${Math.max(minutes, total > 0 ? 1 : 0)} 分钟`;
-}
-
-export function formatKm(km: number): string {
-  if (!Number.isFinite(km)) return '0';
-  if (km >= 100) return km.toFixed(0);
-  return km.toFixed(1);
 }

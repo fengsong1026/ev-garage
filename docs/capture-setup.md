@@ -16,8 +16,8 @@ mitmdump --version    # 已验证 12.3.1
 ```bash
 npm run capture
 # 等价于：
-# mitmweb --listen-host 0.0.0.0 --listen-port 8088 \
-#   --scripts tools/mitm/redact_addon.py
+# mitmweb --listen-host 0.0.0.0 --listen-port 43188 \
+#   --web-port 43181 --scripts tools/mitm/redact_addon.py
 ```
 
 无头模式（长期跑、只看脱敏 JSONL）：
@@ -28,8 +28,8 @@ npm run capture:headless
 
 - 默认输出：`tools/mitm/output/capture.jsonl`，权限 0600，已被 `.gitignore` 忽略。可用 `MITM_REDACT_OUTPUT` 改路径；会话捕获的输出路径用 `MITM_SESSION_OUTPUT`。
 - `--listen-host 0.0.0.0` 会让代理监听局域网，**只在可信网络使用**。
-- 端口被占用时换成 `8082` 等，并同步修改手机代理端口（本机 8080 已被系统服务占用，故默认用 8088）。
-- Web UI 在 `http://127.0.0.1:8081`；mitmweb 12 会要求输入**终端启动时打印的认证 token**。这只影响 Web UI，不影响 iPhone 通过 8088 代理。
+- 端口被占用时可换 `43189` 等；代理端口用 `GARAGE_CAPTURE_PORT`、Web UI 端口用 `GARAGE_WEB_UI_PORT` 覆盖，并同步修改手机代理端口。默认 `43188` / `43181` 是项目专用高位端口，避开 `5173`、`8088` 等常用端口。
+- Web UI 在 `http://127.0.0.1:43181`；mitmweb 12 会要求输入**终端启动时打印的认证 token**。这只影响 Web UI，不影响 iPhone 通过 43188 代理。
 - 若 npm 缓冲导致看不到 token，改用 `npm run capture:headless`，直接分析 JSONL。
 
 > 不要用 `-w flows.mitm` 保存原始流量到仓库目录：原始 flow 含 Cookie/Token/坐标。本项目只保留 addon 生成的脱敏 JSONL。若临时需要原始 flow，请放在仓库外并尽快删除。
@@ -38,7 +38,7 @@ npm run capture:headless
 
 1. iPhone 与 Mac 连接**同一个 Wi‑Fi**（USB 线只用于充电/信任，不承担 HTTPS 解密）。
 2. 查询 Mac 局域网 IP：`ipconfig getifaddr en0`（有线可能是 `en1`）。
-3. iPhone：设置 → Wi‑Fi → 当前网络 → 配置代理 → 手动 → 服务器填 Mac IP，端口 `8088`。
+3. iPhone：设置 → Wi‑Fi → 当前网络 → 配置代理 → 手动 → 服务器填 Mac IP，端口 `43188`。
 4. iPhone Safari 打开 `http://mitm.it`，选择 iOS，安装 mitmproxy 描述文件。
 5. 设置 → 通用 → 关于本机 → 证书信任设置 → 打开 mitmproxy 的完全信任。
 6. 打开小米汽车 App，观察 `tools/mitm/output/capture.jsonl`。
@@ -119,7 +119,7 @@ MITM_PATH_FILTER='charge|charging|energy|pile|order|station' npm run capture
 | Safari 能抓、App 不能 | 证书未完全信任；或 App 使用了证书固定/QUIC |
 | 证书安装页打不开 | 先用 Safari 访问 `http://mitm.it`，确认代理已生效 |
 | 有请求但无 JSON 字段 | 响应不是 JSON（二进制/图片/HTML），addon 只记录元数据 |
-| 端口 8088 被占用 | 换端口（如 8082），同时改手机代理设置 |
+| 端口 43188 被占用 | 换端口（如 43189），同时改手机代理设置 |
 | App 报网络错误 | 可能是证书固定。**停止，不要绕过**；改用官方个人数据副本/导出 |
 
 HTTP/3（QUIC）流量可能不经过代理；如果怀疑 App 使用 QUIC，先记录现象，不据此下结论。
