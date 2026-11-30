@@ -134,6 +134,12 @@ data/                  本机归档和数据库（git-ignored）
 
 采集完成后用总览页看覆盖率：最早和最晚日期、记录数、缺失数、最近一次采集结果。抽样时对照 App 与页面上的时间、里程和起终点。
 
+## 接口调研记录
+
+接口路径、字段与分页的调研记录只有字段名和类型，不含任何凭据、VIN、车牌、坐标或记录值，**不在本仓库中**。它只对本人车主、且只用于自己账号和自己车辆的只读采集私下提供。
+
+需要的话请开一个 [Issue](https://github.com/fengsong1026/ev-garage/issues/new/choose) 选择「接口记录申请」，说明车型和用途。不要在 Issue、截图或日志里附带 Cookie、`session.json`、VIN、车牌或真实轨迹。接口是 App 内部接口，可能随时变化，不保证可用。
+
 ## 参与
 
 提 issue 或 PR 前请读 [`CONTRIBUTING.md`](CONTRIBUTING.md)；安全问题按 [`SECURITY.md`](SECURITY.md) 私下报告，不要在 issue 里贴凭据、VIN 或真实轨迹。
