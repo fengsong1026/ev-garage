@@ -47,7 +47,15 @@ npm run demo                  # 用合成数据打开页面
 npm run demo
 ```
 
-脚本在 `data-demo/`（已忽略 Git）生成一辆虚构车辆、几条合成行程和充电记录，然后启动到 <http://127.0.0.1:5173>。轨迹是西湖一圈的示意路线，不包含任何真实行程、账号或定位。看完执行 `rm -rf data-demo` 即可清除；真实数据仍用 `npm run replay` 读取 `data/`。
+脚本在 `data-demo/`（已忽略 Git）生成一辆虚构车辆、几条合成行程和充电记录，然后启动到 <http://127.0.0.1:5173>。轨迹沿西湖一圈的示意路线，不包含任何真实行程、账号或定位。看完执行 `rm -rf data-demo` 即可清除；真实数据仍用 `npm run replay` 读取 `data/`。
+
+## 界面预览
+
+以下截图来自 `npm run demo` 的合成数据：
+
+![行程列表](docs/images/demo-trips.png)
+
+![回放](docs/images/demo-replay.png)
 
 ## 常用命令
 

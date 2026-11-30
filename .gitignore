@@ -21,6 +21,9 @@ tools/mitm/output/
 *.mitm
 *.flow
 
+# Browser automation output
+.playwright-mcp/
+
 # Local exported trip data (contains precise location data)
 data/
 # Synthetic demo data written by npm run demo:seed
