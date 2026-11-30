@@ -1,0 +1,312 @@
+/**
+ * Synthetic demo data for ev-garage.
+ *
+ * Writes a fictional vehicle, a handful of trips and charging sessions into a
+ * separate data root (default `data-demo/`) and rebuilds its garage.db. The
+ * geometry is a loop around West Lake drawn as a rough polygon, so it is not a
+ * road-accurate route and contains nothing from the owner's real archive.
+ */
+import { rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { rebuildProjection } from '../../src/apps/project';
+import { stableDirName, writeJsonFile } from '../../src/platform/files';
+import { vehicleDir } from '../../src/platform/vehicle';
+import { wgs84ToGcj02 } from '../../web/src/replay/coords';
+
+const VID = 'demo';
+const CAR_MODEL = 'Xiaomi SU7';
+/** Rough polygon around West Lake in WGS-84; the trip API returns GCJ-02, so the seed converts it. */
+const ROUTE_WGS: Array<[number, number]> = [
+  [120.128, 30.247],
+  [120.13, 30.255],
+  [120.135, 30.262],
+  [120.143, 30.268],
+  [120.152, 30.27],
+  [120.16, 30.267],
+  [120.165, 30.26],
+  [120.166, 30.251],
+  [120.163, 30.242],
+  [120.158, 30.234],
+  [120.15, 30.229],
+  [120.141, 30.227],
+  [120.133, 30.23],
+  [120.128, 30.237],
+  [120.127, 30.243],
+];
+const PLACES = ['杨公堤', '北山街', '苏堤', '南山路', '湖滨路', '白堤'];
+
+interface ITripPlan {
+  tripId: string;
+  date: string;
+  hour: number;
+  minute: number;
+  from: number;
+  to: number;
+  maxKmh: number;
+}
+
+const TRIPS: ITripPlan[] = [
+  { tripId: 'demo-trip-01', date: '2025-07-03', hour: 7, minute: 32, from: 0.0, to: 0.28, maxKmh: 46 },
+  { tripId: 'demo-trip-02', date: '2025-07-05', hour: 18, minute: 12, from: 0.22, to: 0.55, maxKmh: 52 },
+  { tripId: 'demo-trip-03', date: '2025-07-11', hour: 9, minute: 5, from: 0.48, to: 0.78, maxKmh: 40 },
+  { tripId: 'demo-trip-04', date: '2025-07-19', hour: 15, minute: 40, from: 0.72, to: 1.0, maxKmh: 55 },
+  { tripId: 'demo-trip-05', date: '2025-07-26', hour: 11, minute: 20, from: 0.0, to: 0.52, maxKmh: 60 },
+  { tripId: 'demo-trip-06', date: '2025-08-02', hour: 8, minute: 15, from: 0.55, to: 0.95, maxKmh: 44 },
+];
+
+interface IChargePlan {
+  chargeId: string;
+  date: string;
+  hour: number;
+  minute: number;
+  energyKwh: number;
+  minutes: number;
+  type: string;
+}
+
+const CHARGES: IChargePlan[] = [
+  { chargeId: 'demo-charge-01', date: '2025-07-09', hour: 21, minute: 10, energyKwh: 38.6, minutes: 42, type: 'dc' },
+  { chargeId: 'demo-charge-02', date: '2025-07-24', hour: 8, minute: 5, energyKwh: 21.4, minutes: 260, type: 'ac' },
+  { chargeId: 'demo-charge-03', date: '2025-08-02', hour: 19, minute: 35, energyKwh: 44.2, minutes: 47, type: 'dc' },
+];
+
+const SAMPLE_MS = 3000;
+
+function haversineMeters(a: [number, number], b: [number, number]): number {
+  const radius = 6371000;
+  const toRad = (value: number): number => (value * Math.PI) / 180;
+  const dLat = toRad(b[1] - a[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * radius * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+const LOOP: Array<[number, number]> = ROUTE_WGS;
+const CUMULATIVE: number[] = [];
+let loopMeters = 0;
+for (let index = 0; index < LOOP.length; index += 1) {
+  CUMULATIVE.push(loopMeters);
+  loopMeters += haversineMeters(LOOP[index]!, LOOP[(index + 1) % LOOP.length]!);
+}
+
+/** Position at a distance along the closed loop. */
+function pointAtDistance(distance: number): [number, number] {
+  const wrapped = ((distance % loopMeters) + loopMeters) % loopMeters;
+  for (let index = 0; index < LOOP.length; index += 1) {
+    const start = CUMULATIVE[index]!;
+    const end = index + 1 < LOOP.length ? CUMULATIVE[index + 1]! : loopMeters;
+    if (wrapped < end || index === LOOP.length - 1) {
+      const fraction = end > start ? (wrapped - start) / (end - start) : 0;
+      const a = LOOP[index]!;
+      const b = LOOP[(index + 1) % LOOP.length]!;
+      return [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction];
+    }
+  }
+  return LOOP[0]!;
+}
+
+/** Local (Asia/Shanghai) wall clock to epoch milliseconds. */
+function localEpoch(date: string, hour: number, minute: number): number {
+  const [year, month, day] = date.split('-').map(Number);
+  return Date.UTC(year!, month! - 1, day!, hour - 8, minute, 0, 0);
+}
+
+interface IBuiltTrip {
+  tripId: string;
+  startMs: number;
+  endMs: number;
+  meters: number;
+  maxKmh: number;
+  points: Array<{ timeMs: number; lng: number; lat: number }>;
+}
+
+function buildTrip(plan: ITripPlan): IBuiltTrip {
+  const startMs = localEpoch(plan.date, plan.hour, plan.minute);
+  const startDistance = plan.from * loopMeters;
+  const endDistance = plan.to * loopMeters;
+  const span = endDistance - startDistance;
+  const maxMps = plan.maxKmh / 3.6;
+  const points: IBuiltTrip['points'] = [];
+  let distance = startDistance;
+  let elapsed = 0;
+  let maxSpeed = 0;
+  let traveled = 0;
+  let previous: [number, number] | null = null;
+  while (distance < endDistance && points.length < 2000) {
+    const progress = span > 0 ? (distance - startDistance) / span : 1;
+    const speed = maxMps * (0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, progress)) ** 0.8);
+    const lngLat = pointAtDistance(distance);
+    if (previous) traveled += haversineMeters(previous, lngLat);
+    points.push({ timeMs: startMs + elapsed, lng: lngLat[0], lat: lngLat[1] });
+    previous = lngLat;
+    maxSpeed = Math.max(maxSpeed, speed);
+    distance += speed * (SAMPLE_MS / 1000);
+    elapsed += SAMPLE_MS;
+  }
+  const endMs = startMs + elapsed;
+  return {
+    tripId: plan.tripId,
+    startMs,
+    endMs,
+    meters: Math.round(traveled),
+    maxKmh: Math.round(maxSpeed * 3.6 * 10) / 10,
+    points,
+  };
+}
+
+function placeName(plan: ITripPlan, atEnd: boolean): string {
+  const index = TRIPS.indexOf(plan);
+  const base = (index * 2 + (atEnd ? 1 : 0)) % PLACES.length;
+  return PLACES[base]!;
+}
+
+async function writeTripArchive(vehicleDirectory: string, trips: IBuiltTrip[], plans: ITripPlan[]): Promise<void> {
+  const rawTrip = join(vehicleDirectory, 'raw', 'trip');
+  await writeJsonFile(join(rawTrip, 'vehicles.json'), {
+    code: 0,
+    message: 'ok',
+    data: { ownCarList: [{ vid: VID, carModel: CAR_MODEL }] },
+  });
+
+  const groups = trips.map((trip, index) => {
+    const plan = plans[index]!;
+    return {
+      dayStr: plan.date,
+      timeLineList: [],
+      carTripList: [
+        {
+          tripId: trip.tripId,
+          tripStartTime: trip.startMs,
+          tripEndTime: trip.endMs,
+          drivingMileage: trip.meters,
+          drivingDuration: trip.endMs - trip.startMs,
+          startLocation: placeName(plan, false),
+          endLocation: placeName(plan, true),
+        },
+      ],
+    };
+  });
+  await writeJsonFile(join(rawTrip, 'list', '202507.json'), {
+    code: 0,
+    message: 'ok',
+    data: groups.filter((group) => group.dayStr.startsWith('2025-07')),
+  });
+  await writeJsonFile(join(rawTrip, 'list', '202508.json'), {
+    code: 0,
+    message: 'ok',
+    data: groups.filter((group) => group.dayStr.startsWith('2025-08')),
+  });
+
+  for (const trip of trips) {
+    const itemDirectory = join(rawTrip, 'items', stableDirName(trip.tripId));
+    const track = trip.points.map((point) => {
+      const [lng, lat] = wgs84ToGcj02(point.lng, point.lat);
+      return { times: String(point.timeMs), longitude: lng, latitude: lat };
+    });
+    await writeJsonFile(join(itemDirectory, 'track.json'), {
+      code: 0,
+      message: 'ok',
+      data: { locationTrack: track },
+    });
+    const durationHours = (trip.endMs - trip.startMs) / 3600000;
+    const averageKmh = durationHours > 0 ? (trip.meters / 1000) / durationHours : 0;
+    await writeJsonFile(join(itemDirectory, 'detail.json'), {
+      code: 0,
+      message: 'ok',
+      data: {
+        avgSpeed: Math.round(averageKmh * 10) / 10,
+        maxSpeed: trip.maxKmh,
+        tripEnergyConsumption: 13.6,
+        totalPowerConsumption: Math.round(((trip.meters / 1000) * 0.136) * 100) / 100,
+      },
+    });
+  }
+
+  const dates = plans.map((plan) => plan.date).sort();
+  await writeJsonFile(join(rawTrip, 'run.json'), {
+    collectedAt: new Date().toISOString(),
+    listPages: 2,
+    recordCount: trips.length,
+    missingCount: 0,
+    errorCount: 0,
+    earliest: dates[0],
+    latest: dates[dates.length - 1],
+    errors: [],
+  });
+}
+
+async function writeChargeArchive(vehicleDirectory: string): Promise<void> {
+  const rawCharge = join(vehicleDirectory, 'raw', 'charge');
+  const groups = new Map<string, Array<Record<string, unknown>>>();
+  for (const plan of CHARGES) {
+    const month = plan.date.slice(0, 7).replace('-', '');
+    const records = groups.get(month) ?? [];
+    records.push({
+      chargeId: plan.chargeId,
+      startTime: localEpoch(plan.date, plan.hour, plan.minute),
+      energy: plan.energyKwh.toFixed(1),
+      duration: plan.minutes,
+      batteryEnergy: (plan.energyKwh / 3.2).toFixed(1),
+      type: plan.type,
+    });
+    groups.set(month, records);
+  }
+  for (const [month, list] of groups) {
+    await writeJsonFile(join(rawCharge, 'list', `${month}.json`), {
+      code: 0,
+      message: 'ok',
+      data: [{ month, list }],
+    });
+    await writeJsonFile(join(rawCharge, 'month-stats', `${month}.json`), {
+      code: 0,
+      message: 'ok',
+      data: {
+        totalChargeEnergy: list.reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
+        totalPrice: (Number(list[0]?.energy ?? 0) * 1.2).toFixed(2),
+        totalAcEnergy: list.filter((record) => record.type === 'ac').reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
+        totalDcEnergy: list.filter((record) => record.type === 'dc').reduce((sum, record) => sum + Number(record.energy), 0).toFixed(1),
+      },
+    });
+  }
+  await writeJsonFile(join(rawCharge, 'run.json'), {
+    collectedAt: new Date().toISOString(),
+    listPages: groups.size,
+    recordCount: CHARGES.length,
+    missingCount: 0,
+    errorCount: 0,
+    earliest: CHARGES[0]!.date,
+    latest: CHARGES[CHARGES.length - 1]!.date,
+    errors: [],
+  });
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: { out: { type: 'string', default: 'data-demo' } },
+    allowPositionals: false,
+  });
+  const outDir = resolve(values.out ?? 'data-demo');
+  const directory = vehicleDir(outDir, VID);
+  await rm(directory, { recursive: true, force: true });
+
+  const trips = TRIPS.map(buildTrip);
+  await writeTripArchive(directory, trips, TRIPS);
+  await writeChargeArchive(directory);
+  const database = await rebuildProjection(directory);
+
+  console.log('[demo] 示例数据已生成', {
+    out: outDir,
+    trips: trips.length,
+    charges: CHARGES.length,
+    database: database.endsWith('garage.db'),
+  });
+  console.log('[demo] 启动页面：npm run replay:demo   清除：rm -rf data-demo');
+}
+
+main().catch((error: unknown) => {
+  console.error('[demo] 生成失败', error instanceof Error ? error.message : 'unknown error');
+  process.exitCode = 1;
+});

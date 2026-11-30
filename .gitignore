@@ -1,0 +1,41 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets and captured traffic must never be committed
+.env
+.env.*
+!.env.example
+*.har
+*.pem
+secrets/
+
+# Local data / logs
+pgdata/
+*.log
+.DS_Store
+
+# Packet capture output (may contain identifiers even after sanitising)
+tools/mitm/output/
+*.mitm
+*.flow
+
+# Local exported trip data (contains precise location data)
+data/
+# Synthetic demo data written by npm run demo:seed
+data-demo/
+
+# Local API research notes: never publish (endpoint inventory stays on this machine)
+docs/api-findings.md
+# Temporary snapshots created by package replace-import; removed on success
+data.replaced-*/
+
+# User-supplied car models may be copyrighted
+web/public/models/*.glb
+
+# Encrypted backups (never commit)
+backups/
+
+# Local export logs (may contain paths, no credentials)
+logs/

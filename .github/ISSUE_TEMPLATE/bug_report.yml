@@ -1,0 +1,39 @@
+name: Bug report
+description: 报告一个可复现的问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请确认内容里没有 Cookie、Token、VIN、车牌、真实轨迹或地图截图。
+        安全问题请按 SECURITY.md 私下报告，不要开公开 issue。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 期望的行为和实际的行为
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. npm run ...
+        2. 打开页面 ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      placeholder: macOS 15 / Node 22.20 / 浏览器版本
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或报错
+      description: 只贴脱敏后的文本；不要包含数据内容
+      render: text

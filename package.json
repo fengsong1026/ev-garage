@@ -1,0 +1,73 @@
+{
+  "name": "ev-garage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Owner-authorized, read-only local garage for Xiaomi EV trip and charging data",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fengsong1026/ev-garage.git"
+  },
+  "homepage": "https://github.com/fengsong1026/ev-garage#readme",
+  "bugs": {
+    "url": "https://github.com/fengsong1026/ev-garage/issues"
+  },
+  "keywords": [
+    "xiaomi",
+    "ev",
+    "trip",
+    "charging",
+    "replay",
+    "maplibre",
+    "local-first"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "capture": "mitmweb --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py",
+    "capture:headless": "mitmdump --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py",
+    "capture:session": "mitmweb --listen-host 0.0.0.0 --listen-port 8088 --scripts tools/mitm/redact_addon.py --scripts tools/mitm/session_capture_addon.py",
+    "collect:trip": "tsx src/apps/collector/trip.ts",
+    "collect:trip:fresh": "tsx src/apps/collector/trip.ts --fresh",
+    "collect:trip:probe": "tsx src/apps/collector/trip.ts --probe --max-pages 2 --max-trips 2 --max-month-stats 0 --out /tmp/garage-trip-probe",
+    "collect:charge": "tsx src/apps/collector/charge.ts",
+    "collect:charge:fresh": "tsx src/apps/collector/charge.ts --fresh",
+    "collect:charge:probe": "tsx src/apps/collector/charge.ts --probe --max-pages 2 --max-month-stats 0 --out /tmp/garage-charge-probe",
+    "project": "tsx src/apps/collector/project.ts",
+    "serve": "tsx src/apps/server/main.ts",
+    "backup": "bash tools/backup/backup-data.sh",
+    "collect:notify": "bash tools/collect/collect-and-notify.sh",
+    "replay": "tsx src/apps/server/dev.ts",
+    "replay:demo": "GARAGE_DATA_DIR=data-demo tsx src/apps/server/dev.ts",
+    "demo": "npm run demo:seed && npm run replay:demo",
+    "demo:seed": "tsx tools/demo/seed.ts",
+    "replay:typecheck": "vue-tsc -p web/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  },
+  "dependencies": {
+    "echarts": "^6.1.0",
+    "maplibre-gl": "^6.20.0",
+    "three": "^0.187.0",
+    "vue": "^3.5.46",
+    "vue-router": "^4.6.5"
+  }
+}
